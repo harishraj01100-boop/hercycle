@@ -16,7 +16,7 @@ import { useApp } from "../context/AppContext";
 import { colors } from "../theme";
 import { Button, Card, Chip } from "../components/ui";
 import MonthCalendar from "../components/MonthCalendar";
-import { ONBOARDING_SYMPTOMS } from "../lib/health";
+import { ONBOARDING_SYMPTOMS, PERIOD_DURATIONS } from "../lib/health";
 import { addDays, diffDays, fmtShort, startOfDay } from "../lib/dates";
 import { PERIOD_DAYS } from "../lib/cycle";
 
@@ -46,13 +46,16 @@ export default function OnboardingScreen() {
   const [month, setMonth] = useState(startOfDay());
   const [selectedDate, setSelectedDate] = useState(startOfDay());
   const [cycleLength, setCycleLength] = useState(data.cycleLength || 28);
+  const [periodDuration, setPeriodDuration] = useState(data.periodDuration || PERIOD_DAYS);
   const [symptoms, setSymptoms] = useState(data.profile.initialSymptoms || []);
 
   const isPartner = mode === "partner";
-  const nextPeriodPreview = selectedDate
-    ? addDays(selectedDate, cycleLength === "auto" ? 28 : cycleLength)
+  const isIrregular = cycleLength === "irregular";
+  const previewLength = cycleLength === "auto" || isIrregular ? 28 : cycleLength;
+  const nextPeriodPreview = selectedDate ? addDays(selectedDate, previewLength) : null;
+  const alarmPreview = nextPeriodPreview
+    ? addDays(isIrregular ? addDays(selectedDate, 25) : nextPeriodPreview, -2)
     : null;
-  const alarmPreview = nextPeriodPreview ? addDays(nextPeriodPreview, -2) : null;
 
   const toggleSymptom = (id) => {
     if (id === "none") {
@@ -71,7 +74,7 @@ export default function OnboardingScreen() {
     if (!selectedDate) return null;
     const diff = diffDays(selectedDate, d);
     if (diff === 0) return "period";
-    if (diff > 0 && diff < PERIOD_DAYS) return "preview";
+    if (diff > 0 && diff < periodDuration) return "preview";
     return null;
   };
 
@@ -86,6 +89,7 @@ export default function OnboardingScreen() {
       lastPeriodDate: selectedDate,
       symptoms,
       cycleLength,
+      periodDuration,
     });
   };
 
@@ -277,17 +281,41 @@ export default function OnboardingScreen() {
               </Card>
 
               <Card>
-                <Text style={styles.fieldLabel}>Typical cycle length</Text>
+                <Text style={styles.fieldLabel}>Typical cycle type & length</Text>
                 <View style={styles.chipRow}>
-                  {[28, 30, 35, "auto"].map((opt) => (
+                  {[28, 30, 35, "auto", "irregular"].map((opt) => (
                     <Chip
                       key={String(opt)}
-                      label={opt === "auto" ? "Learn from me" : `${opt} days`}
+                      label={
+                        opt === "auto"
+                          ? "Learn from me"
+                          : opt === "irregular"
+                          ? "Irregular"
+                          : `${opt} days`
+                      }
                       active={cycleLength === opt}
                       onPress={() => setCycleLength(opt)}
                     />
                   ))}
                 </View>
+
+                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                  How many days does the period usually last?
+                </Text>
+                <View style={styles.chipRow}>
+                  {PERIOD_DURATIONS.map((d) => (
+                    <Chip
+                      key={d}
+                      label={`${d} days`}
+                      active={periodDuration === d}
+                      onPress={() => setPeriodDuration(d)}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.dateSummarySub}>
+                  Most periods last 4–5 days. Irregular cycles use a flexible date window instead of
+                  one fixed date.
+                </Text>
               </Card>
             </View>
           )}

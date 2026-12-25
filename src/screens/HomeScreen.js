@@ -6,6 +6,7 @@ import { colors } from "../theme";
 import { Card, Chip, Button } from "../components/ui";
 import MonthCalendar from "../components/MonthCalendar";
 import { toKey, fromKey, startOfDay, fmtShort } from "../lib/dates";
+import { PERIOD_DURATIONS } from "../lib/health";
 import {
   ensurePermission,
   scheduleCycleReminders,
@@ -13,15 +14,24 @@ import {
 } from "../lib/notifications";
 
 export default function HomeScreen() {
-  const { data, updateDay, setCycleLength, setReminders, resetOnboarding } = useApp();
+  const { data, updateDay, setCycleLength, setPeriodDuration, setReminders, resetOnboarding } =
+    useApp();
   const {
     length,
+    periodDuration,
+    isIrregular,
+    predictedRange,
     learned,
     confidence,
+    lastPeriod,
     nextPeriod,
     nextOvulation,
+    fertileStart,
+    fertileEnd,
     alarmDate,
     daysUntilPeriod,
+    daysUntilEarliest,
+    daysUntilLatest,
     cycleDay,
     isTodayPeriod,
     dayType,
@@ -30,6 +40,7 @@ export default function HomeScreen() {
   const [month, setMonth] = useState(startOfDay());
   const [selected, setSelected] = useState(startOfDay());
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const today = startOfDay();
   const selKey = toKey(selected);
@@ -38,7 +49,8 @@ export default function HomeScreen() {
   const isPartner = data.profile.mode === "partner";
   const displayName = data.profile.name ? data.profile.name : "";
 
-  const nextPeriodKey = nextPeriod ? toKey(nextPeriod) : null;
+  const alarmAnchorDate = predictedRange ? predictedRange.earliest : nextPeriod;
+  const nextPeriodKey = alarmAnchorDate ? toKey(alarmAnchorDate) : null;
   const nextOvKey = nextOvulation ? toKey(nextOvulation) : null;
   const cycleOn = data.reminders.cycle;
   const dailyOn = data.reminders.daily;
@@ -72,14 +84,18 @@ export default function HomeScreen() {
 
   const toggleFlow = (key) => updateDay(key, { flow: !data.logs[key]?.flow });
 
-  // Build hero countdown copy
+  // Build hero countdown copy (handles both regular & irregular cycles)
   const getCountdown = () => {
     if (isTodayPeriod) {
       return {
         big: cycleDay ? `Day ${cycleDay}` : "Active",
-        unit: isPartner ? "of partner's period" : "of your period",
+        unit: isPartner
+          ? `of partner's period (usually ${periodDuration} days)`
+          : `of your period (usually ${periodDuration} days)`,
         sub: nextPeriod
-          ? `Next expected around ${fmtShort(nextPeriod)}`
+          ? isIrregular && predictedRange
+            ? `Next window: ${fmtShort(predictedRange.earliest)} – ${fmtShort(predictedRange.latest)}`
+            : `Next expected around ${fmtShort(nextPeriod)}`
           : "Stay hydrated, warm, and rest well today.",
       };
     }
@@ -88,6 +104,32 @@ export default function HomeScreen() {
         big: "—",
         unit: "No date logged yet",
         sub: "Tap a day on the calendar below to start tracking.",
+      };
+    }
+    if (isIrregular && predictedRange && daysUntilEarliest !== null && daysUntilLatest !== null) {
+      if (daysUntilLatest < 0) {
+        const late = Math.abs(daysUntilLatest);
+        return {
+          big: `${late}`,
+          unit: `${late === 1 ? "day" : "days"} past window`,
+          sub: `Window was ${fmtShort(predictedRange.earliest)} – ${fmtShort(predictedRange.latest)}`,
+        };
+      }
+      if (daysUntilEarliest <= 0) {
+        return {
+          big: "Any day",
+          unit: isPartner ? "Inside partner's expected window" : "Inside your expected window",
+          sub: `Irregular window: ${fmtShort(predictedRange.earliest)} – ${fmtShort(
+            predictedRange.latest
+          )}`,
+        };
+      }
+      return {
+        big: `${daysUntilEarliest}–${daysUntilLatest}`,
+        unit: "days window (irregular cycle)",
+        sub: `Estimated between ${fmtShort(predictedRange.earliest)} and ${fmtShort(
+          predictedRange.latest
+        )}`,
       };
     }
     if (daysUntilPeriod === 0) {
@@ -110,24 +152,24 @@ export default function HomeScreen() {
       unit: `${daysUntilPeriod === 1 ? "day" : "days"} until ${
         isPartner ? "partner's next period" : "next period"
       }`,
-      sub: `Expected ${fmtShort(nextPeriod)}`,
+      sub: `Expected ${fmtShort(nextPeriod)} · Usually ${periodDuration} days`,
     };
   };
 
   const countdown = getCountdown();
+  const daysToAlarmTarget = predictedRange ? daysUntilEarliest : daysUntilPeriod;
   const isAlarmWindow =
-    !isTodayPeriod && daysUntilPeriod !== null && daysUntilPeriod >= 0 && daysUntilPeriod <= 2;
+    !isTodayPeriod && daysToAlarmTarget !== null && daysToAlarmTarget >= 0 && daysToAlarmTarget <= 2;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       {/* Greeting row */}
       <View style={styles.greetingRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>
-            Hi{displayName ? `, ${displayName}` : ""}
-          </Text>
+          <Text style={styles.greeting}>Hi{displayName ? `, ${displayName}` : ""}</Text>
           <Text style={styles.modeTag}>
             {isPartner ? "Following partner's cycle" : "Tracking my cycle"}
+            {isIrregular ? " · Irregular mode" : ""}
           </Text>
         </View>
         <Pressable
@@ -144,7 +186,9 @@ export default function HomeScreen() {
       {/* Hero Countdown Card */}
       <View style={styles.heroCard}>
         <View style={styles.heroCircle}>
-          <Text style={styles.heroBig}>{countdown.big}</Text>
+          <Text style={[styles.heroBig, countdown.big.length > 5 && { fontSize: 28 }]}>
+            {countdown.big}
+          </Text>
           <Text style={styles.heroUnit}>{countdown.unit}</Text>
         </View>
         <Text style={styles.heroSub}>{countdown.sub}</Text>
@@ -156,13 +200,13 @@ export default function HomeScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statBox}>
-            <Text style={styles.statVal}>{length} d</Text>
-            <Text style={styles.statLbl}>Cycle length</Text>
+            <Text style={styles.statVal}>{periodDuration} d</Text>
+            <Text style={styles.statLbl}>Period length</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statBox}>
             <Text style={styles.statVal}>{nextOvulation ? fmtShort(nextOvulation) : "—"}</Text>
-            <Text style={styles.statLbl}>Ovulation</Text>
+            <Text style={styles.statLbl}>{isIrregular ? "Est. ovulation" : "Ovulation"}</Text>
           </View>
         </View>
 
@@ -192,22 +236,24 @@ export default function HomeScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.alarmTitle}>
               {isAlarmWindow
-                ? daysUntilPeriod === 0
-                  ? "Period Alarm: Expected Today"
-                  : `Period Alarm: ${daysUntilPeriod} ${
-                      daysUntilPeriod === 1 ? "day" : "days"
+                ? daysToAlarmTarget === 0
+                  ? isIrregular
+                    ? "Period Window Starts Today"
+                    : "Period Alarm: Expected Today"
+                  : `Period Alarm: ${daysToAlarmTarget} ${
+                      daysToAlarmTarget === 1 ? "day" : "days"
                     } left!`
                 : "2-Day Before Period Alarm"}
             </Text>
             <Text style={styles.alarmBody}>
-              {nextPeriod && alarmDate
+              {alarmAnchorDate && alarmDate
                 ? isAlarmWindow
                   ? isPartner
                     ? "Keep warm tea, snacks, and comfort care ready for your partner."
                     : "Keep a heat pad, water bottle, and period essentials handy."
-                  : `Alert scheduled for ${fmtShort(alarmDate)} at 9:00 AM (2 days before ${fmtShort(
-                      nextPeriod
-                    )}).`
+                  : `Alert scheduled for ${fmtShort(alarmDate)} at 9:00 AM (2 days before ${
+                      isIrregular ? "window start " : ""
+                    }${fmtShort(alarmAnchorDate)}).`
                 : "Select a period start date below to arm your 2-day alert."}
             </Text>
           </View>
@@ -269,23 +315,103 @@ export default function HomeScreen() {
             onPress={() => toggleFlow(selKey)}
           />
         </View>
+
+        {/* Expandable plain-English explanation of how predictions & ovulation work */}
+        <Pressable
+          onPress={() => setShowGuide((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showGuide }}
+          style={styles.guideToggle}
+        >
+          <View style={styles.guideToggleLeft}>
+            <Ionicons name="help-circle-outline" size={18} color={colors.primary} />
+            <Text style={styles.guideToggleText}>How predictions & ovulation work</Text>
+          </View>
+          <Ionicons
+            name={showGuide ? "chevron-up" : "chevron-down"}
+            size={18}
+            color={colors.mutedPlum}
+          />
+        </Pressable>
+
+        {showGuide && (
+          <View style={styles.guideBox}>
+            <Text style={styles.guideItem}>
+              <Text style={styles.bold}>● Period days:</Text> Days you mark as bleeding. Predicted
+              periods shade <Text style={styles.bold}>{periodDuration} days</Text> (most girls have
+              4–5 days, and you can adjust it below).
+            </Text>
+            <Text style={styles.guideItem}>
+              <Text style={styles.bold}>○ Next period:</Text> Calculated by adding your cycle length
+              ({length} days) to the first day of your last period. In{" "}
+              <Text style={styles.bold}>Irregular</Text> mode, we show a flexible date window based
+              on your shortest and longest cycles.
+            </Text>
+            <Text style={styles.guideItem}>
+              <Text style={styles.bold}>◆ Ovulation day:</Text> When an ovary releases an egg —
+              usually about <Text style={styles.bold}>14 days before</Text> your next period starts.
+            </Text>
+            <Text style={styles.guideItem}>
+              <Text style={styles.bold}>· Fertile window:</Text> The{" "}
+              <Text style={styles.bold}>5 days before ovulation through 1 day after</Text> (higher
+              chance of pregnancy).
+            </Text>
+
+            {lastPeriod && nextPeriod && nextOvulation && fertileStart && fertileEnd && (
+              <View style={styles.liveMathBox}>
+                <Text style={styles.liveMathTitle}>Your current estimate</Text>
+                <Text style={styles.liveMathText}>
+                  Last start: <Text style={styles.bold}>{fmtShort(lastPeriod)}</Text> → Next period
+                  around{" "}
+                  <Text style={styles.bold}>
+                    {isIrregular && predictedRange
+                      ? `${fmtShort(predictedRange.earliest)}–${fmtShort(predictedRange.latest)}`
+                      : fmtShort(nextPeriod)}
+                  </Text>
+                  {"\n"}Ovulation ≈ <Text style={styles.bold}>{fmtShort(nextOvulation)}</Text> (14
+                  days before next start)
+                  {"\n"}Fertile window ≈{" "}
+                  <Text style={styles.bold}>
+                    {fmtShort(fertileStart)} – {fmtShort(fertileEnd)}
+                  </Text>
+                </Text>
+              </View>
+            )}
+
+            <Text style={styles.guideNote}>
+              Remember: Every body is unique and predictions are helpful estimates — not medical
+              advice or contraception.
+            </Text>
+          </View>
+        )}
       </Card>
 
-      {/* Cycle length settings */}
+      {/* Cycle length, Irregular mode & Period duration */}
       <Card>
-        <Text style={styles.heading}>Cycle Length</Text>
+        <Text style={styles.heading}>Cycle Type & Length</Text>
         <View style={styles.row}>
-          {[28, 30, 35, "auto"].map((opt) => (
+          {[28, 30, 35, "auto", "irregular"].map((opt) => (
             <Chip
               key={String(opt)}
-              label={opt === "auto" ? "Learn from me" : `${opt} days`}
+              label={
+                opt === "auto"
+                  ? "Learn from me"
+                  : opt === "irregular"
+                  ? "Irregular"
+                  : `${opt} days`
+              }
               active={data.cycleLength === opt}
               onPress={() => setCycleLength(opt)}
             />
           ))}
         </View>
         <Text style={styles.body}>
-          In use: <Text style={styles.bold}>{length} days</Text>
+          In use:{" "}
+          <Text style={styles.bold}>
+            {isIrregular && predictedRange
+              ? `Irregular (${predictedRange.minDays}–${predictedRange.maxDays} days, avg ${length} d)`
+              : `${length} days`}
+          </Text>
           {data.cycleLength === "auto" && !learned
             ? " (default until you log two periods)"
             : ""}
@@ -293,6 +419,22 @@ export default function HomeScreen() {
         <Text style={styles.confidence}>
           Prediction confidence: <Text style={styles.bold}>{confidence.level}</Text> —{" "}
           {confidence.reason}
+        </Text>
+
+        <Text style={styles.subHeading}>How many days does your period usually last?</Text>
+        <View style={styles.row}>
+          {PERIOD_DURATIONS.map((d) => (
+            <Chip
+              key={d}
+              label={`${d} days`}
+              active={periodDuration === d}
+              onPress={() => setPeriodDuration(d)}
+            />
+          ))}
+        </View>
+        <Text style={styles.confidence}>
+          Most periods last 4 to 5 days. Updating this adjusts the shaded predicted period days on
+          your calendar.
         </Text>
       </Card>
 
@@ -344,9 +486,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   heroCircle: {
-    width: 174,
-    height: 174,
-    borderRadius: 87,
+    width: 178,
+    height: 178,
+    borderRadius: 89,
     backgroundColor: colors.blush,
     borderWidth: 6,
     borderColor: colors.soft,
@@ -356,7 +498,7 @@ const styles = StyleSheet.create({
   },
   heroBig: {
     fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
-    fontSize: 40,
+    fontSize: 38,
     color: colors.plum,
     fontWeight: "700",
     textAlign: "center",
@@ -421,6 +563,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   heading: { color: colors.plum, fontSize: 16, fontWeight: "700" },
+  subHeading: { color: colors.plum, fontSize: 14, fontWeight: "700", marginTop: 14 },
   todayLink: { color: colors.primary, fontSize: 13, fontWeight: "600" },
   selectedBar: {
     marginTop: 14,
@@ -429,9 +572,37 @@ const styles = StyleSheet.create({
     borderTopColor: colors.blush,
   },
   selectedText: { color: colors.plum, fontSize: 14, marginBottom: 4 },
+  guideToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.blush,
+  },
+  guideToggleLeft: { flexDirection: "row", alignItems: "center" },
+  guideToggleText: { color: colors.primary, fontSize: 13, fontWeight: "700", marginLeft: 6 },
+  guideBox: {
+    backgroundColor: colors.cream,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 8,
+  },
+  guideItem: { color: colors.plum, fontSize: 12.5, lineHeight: 18, marginBottom: 6 },
+  liveMathBox: {
+    backgroundColor: colors.blush,
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  liveMathTitle: { color: colors.plum, fontSize: 12, fontWeight: "700", marginBottom: 3 },
+  liveMathText: { color: colors.plum, fontSize: 12, lineHeight: 18 },
+  guideNote: { color: colors.mutedPlum, fontSize: 11, fontStyle: "italic", lineHeight: 16 },
   row: { flexDirection: "row", flexWrap: "wrap", marginTop: 8, marginBottom: 6 },
   body: { color: colors.plum, fontSize: 14, marginVertical: 4, lineHeight: 20 },
-  confidence: { color: colors.mutedPlum, fontSize: 12, marginTop: 2 },
+  confidence: { color: colors.mutedPlum, fontSize: 12, marginTop: 2, lineHeight: 17 },
   bold: { fontWeight: "700" },
   warningText: { color: colors.primary, fontSize: 12, marginTop: 6, lineHeight: 17 },
   disclaimer: {

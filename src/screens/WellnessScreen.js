@@ -3,17 +3,15 @@ import { View, Text, Image, ScrollView, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp, useCycle } from "../context/AppContext";
 import { toKey, startOfDay } from "../lib/dates";
-import { FOOD_GUIDES, HEALTH_TIPS, recommendedWaterLiters } from "../lib/health";
+import {
+  FOOD_GUIDES,
+  HEALTH_TIPS,
+  LOOSE_MOTION_TIPS,
+  SYMPTOM_FOLLOWUPS,
+  recommendedWaterLiters,
+} from "../lib/health";
 import { Card, Chip } from "../components/ui";
 import { colors } from "../theme";
-
-const SYMPTOM_FOOD_TIPS = {
-  cravings: "Cravings: pair dark chocolate with almonds or fruit with curd for steady energy.",
-  headache: "Headache: drink an extra glass of water and choose magnesium-rich bananas or nuts.",
-  fatigue: "Fatigue: try iron-rich dal, spinach, or dates paired with vitamin C.",
-  cramps: "Cramps: sip warm ginger tea and enjoy magnesium-rich foods like seeds and leafy greens.",
-  bloating: "Bloating: stay hydrated, sip fennel/jeera water, and ease off very salty snacks.",
-};
 
 const FOOD_ICONS = {
   iron: "leaf-outline",
@@ -35,15 +33,21 @@ export default function WellnessScreen() {
   const { data, setWaterForDay } = useApp();
   const { isTodayPeriod } = useCycle();
   const todayKey = toKey(startOfDay());
+  const todayLog = data.logs[todayKey] || {};
   const weightKg = data.profile.weightKg || 58;
-  const targetLiters = recommendedWaterLiters(weightKg, isTodayPeriod);
+  const looseMotion = todayLog.looseMotion;
+  const hasLooseMotion = looseMotion === "mild" || looseMotion === "yes";
+  const baseTarget = recommendedWaterLiters(weightKg, isTodayPeriod);
+  const targetLiters = hasLooseMotion
+    ? Number(Math.min(4.0, baseTarget + 0.5).toFixed(1))
+    : baseTarget;
   const currentLiters = data.waterLogs[todayKey] || 0;
   const pct = Math.min(100, Math.round((currentLiters / targetLiters) * 100));
   const glassesTarget = Math.round(targetLiters / 0.25);
   const glassesDrunk = Math.round(currentLiters / 0.25);
 
   const activeSymptoms = (
-    data.logs[todayKey]?.symptoms ||
+    todayLog.symptoms ||
     data.profile.initialSymptoms ||
     []
   ).filter((s) => s !== "none");
@@ -61,7 +65,9 @@ export default function WellnessScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>Daily Water Goal</Text>
             <Text style={styles.subText}>
-              Recommended for {weightKg} kg{isTodayPeriod ? " (period boost +0.3 L)" : ""}
+              Recommended for {weightKg} kg
+              {isTodayPeriod ? " (period +0.3 L)" : ""}
+              {hasLooseMotion ? " (loose motion +0.5 L)" : ""}
             </Text>
           </View>
           <View style={styles.targetPill}>
@@ -98,14 +104,23 @@ export default function WellnessScreen() {
         </Text>
       </Card>
 
-      {/* Personalized symptom food hint */}
+      {/* Loose motion care alert when logged in Check-in */}
+      {hasLooseMotion && LOOSE_MOTION_TIPS[looseMotion] && (
+        <Card style={styles.symptomNoteCard}>
+          <Text style={styles.smallHeading}>{LOOSE_MOTION_TIPS[looseMotion].title}</Text>
+          <Text style={styles.symptomTip}>{LOOSE_MOTION_TIPS[looseMotion].text}</Text>
+        </Card>
+      )}
+
+      {/* Personalized symptom follow-up synced from Check-in */}
       {activeSymptoms.length > 0 && (
         <Card style={styles.symptomNoteCard}>
-          <Text style={styles.smallHeading}>Food notes for your symptoms</Text>
+          <Text style={styles.smallHeading}>Food & care notes for your symptoms</Text>
           {activeSymptoms.map((id) =>
-            SYMPTOM_FOOD_TIPS[id] ? (
+            SYMPTOM_FOLLOWUPS[id] ? (
               <Text key={id} style={styles.symptomTip}>
-                • {SYMPTOM_FOOD_TIPS[id]}
+                • <Text style={styles.bold}>{SYMPTOM_FOLLOWUPS[id].label}:</Text>{" "}
+                {SYMPTOM_FOLLOWUPS[id].food}
               </Text>
             ) : null
           )}
@@ -232,6 +247,7 @@ const styles = StyleSheet.create({
   symptomNoteCard: { backgroundColor: colors.blush },
   smallHeading: { color: colors.plum, fontSize: 14, fontWeight: "700", marginBottom: 4 },
   symptomTip: { color: colors.plum, fontSize: 13, lineHeight: 19, marginTop: 2 },
+  bold: { fontWeight: "700" },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "700",

@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   periodStartsFrom,
   learnedCycleLength,
+  cycleRangeStats,
   predictionConfidence,
   cycleWindows,
   dayTypeFor,
@@ -12,7 +13,8 @@ import { addDays, diffDays, fromKey, startOfDay, toKey } from "../lib/dates";
 
 const STORAGE_KEY = "hercycle:v1";
 const EMPTY = {
-  cycleLength: 28,
+  cycleLength: 28, // 28 | 30 | 35 | "auto" | "irregular"
+  periodDuration: PERIOD_DAYS, // 3..7 days (4-5 is most common)
   logs: {},
   reminders: { cycle: true, daily: false },
   profile: {
@@ -44,6 +46,7 @@ export function AppProvider({ children }) {
         setData({
           ...EMPTY,
           ...parsed,
+          periodDuration: parsed.periodDuration || PERIOD_DAYS,
           reminders: { ...EMPTY.reminders, ...(parsed.reminders || {}) },
           profile: { ...EMPTY.profile, ...(parsed.profile || {}) },
           logs: parsed.logs || {},
@@ -68,15 +71,18 @@ export function AppProvider({ children }) {
           logs: { ...d.logs, [key]: { ...d.logs[key], ...patch } },
         })),
       setCycleLength: (n) => setData((d) => ({ ...d, cycleLength: n })),
+      setPeriodDuration: (days) =>
+        setData((d) => ({ ...d, periodDuration: Math.min(8, Math.max(2, days)) })),
       setReminders: (patch) =>
         setData((d) => ({ ...d, reminders: { ...d.reminders, ...patch } })),
       updateProfile: (patch) =>
         setData((d) => ({ ...d, profile: { ...d.profile, ...patch } })),
-      completeOnboarding: ({ name, mode, lastPeriodDate, symptoms, cycleLength }) =>
+      completeOnboarding: ({ name, mode, lastPeriodDate, symptoms, cycleLength, periodDuration }) =>
         setData((d) => {
+          const duration = periodDuration || d.periodDuration || PERIOD_DAYS;
           const nextLogs = { ...d.logs };
           if (lastPeriodDate) {
-            for (let i = 0; i < PERIOD_DAYS; i++) {
+            for (let i = 0; i < duration; i++) {
               const k = toKey(addDays(lastPeriodDate, i));
               nextLogs[k] = { ...nextLogs[k], flow: true };
             }
@@ -96,6 +102,7 @@ export function AppProvider({ children }) {
           return {
             ...d,
             cycleLength: cycleLength ?? d.cycleLength,
+            periodDuration: duration,
             logs: nextLogs,
             reminders: { ...d.reminders, cycle: true },
             profile: {
@@ -145,15 +152,36 @@ export function useCycle() {
     const today = startOfDay();
     const starts = periodStartsFrom(data.logs);
     const learned = learnedCycleLength(starts);
-    const confidence = predictionConfidence(starts);
+    const isIrregular = data.cycleLength === "irregular";
+    const rangeStats = cycleRangeStats(starts);
+    const periodDuration = data.periodDuration || PERIOD_DAYS;
+    const confidence = predictionConfidence(starts, isIrregular);
     const length =
-      data.cycleLength === "auto" ? learned ?? 28 : data.cycleLength;
+      data.cycleLength === "auto"
+        ? learned ?? 28
+        : isIrregular
+        ? rangeStats.avg
+        : data.cycleLength;
     const windows = cycleWindows(starts, length);
     const last = starts.length ? fromKey(starts[starts.length - 1]) : null;
     const nextPeriod = last ? addDays(last, length) : null;
+    const predictedRange =
+      last && isIrregular
+        ? {
+            earliest: addDays(last, rangeStats.min),
+            latest: addDays(last, rangeStats.max),
+            minDays: rangeStats.min,
+            maxDays: rangeStats.max,
+          }
+        : null;
     const nextOvulation = nextPeriod ? addDays(nextPeriod, -14) : null;
-    const alarmDate = nextPeriod ? addDays(nextPeriod, -2) : null;
+    const fertileStart = nextOvulation ? addDays(nextOvulation, -5) : null;
+    const fertileEnd = nextOvulation ? addDays(nextOvulation, 1) : null;
+    const alarmAnchor = predictedRange ? predictedRange.earliest : nextPeriod;
+    const alarmDate = alarmAnchor ? addDays(alarmAnchor, -2) : null;
     const daysUntilPeriod = nextPeriod ? diffDays(today, nextPeriod) : null;
+    const daysUntilEarliest = predictedRange ? diffDays(today, predictedRange.earliest) : null;
+    const daysUntilLatest = predictedRange ? diffDays(today, predictedRange.latest) : null;
     const daysUntilAlarm = alarmDate ? diffDays(today, alarmDate) : null;
     const cycleDay = last ? Math.max(1, diffDays(last, today) + 1) : null;
     const isTodayPeriod = Boolean(data.logs[toKey(today)]?.flow);
@@ -162,15 +190,22 @@ export function useCycle() {
       learned,
       confidence,
       length,
+      periodDuration,
+      isIrregular,
+      predictedRange,
       lastPeriod: last,
       nextPeriod,
       nextOvulation,
+      fertileStart,
+      fertileEnd,
       alarmDate,
       daysUntilPeriod,
+      daysUntilEarliest,
+      daysUntilLatest,
       daysUntilAlarm,
       cycleDay,
       isTodayPeriod,
-      dayType: (d) => dayTypeFor(d, windows, data.logs),
+      dayType: (d) => dayTypeFor(d, windows, data.logs, periodDuration),
     };
   }, [data]);
 }

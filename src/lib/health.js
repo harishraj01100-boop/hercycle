@@ -1,5 +1,7 @@
 // Helpers for BMI, healthy height/weight range, water intake, and curated wellness content.
 
+export const PERIOD_DURATIONS = [3, 4, 5, 6, 7];
+
 export function cmToFeetInches(cm) {
   const totalInches = cm / 2.54;
   let feet = Math.floor(totalInches / 12);
@@ -68,13 +70,93 @@ export function recommendedWaterLiters(weightKg, isPeriodDay = false) {
 }
 
 export const ONBOARDING_SYMPTOMS = [
-  { id: "cravings", label: "Cravings", subtitle: "Sweet, salty, or chocolate urges" },
+  { id: "cravings", label: "Cravings", subtitle: "Sweet, salty, spicy, or chocolate" },
   { id: "headache", label: "Headache", subtitle: "Tension or hormone headaches" },
   { id: "fatigue", label: "Fatigue", subtitle: "Low energy or feeling sleepy" },
   { id: "cramps", label: "Abdominal cramps", subtitle: "Lower belly aches or tightness" },
   { id: "bloating", label: "Bloating", subtitle: "Fullness or water retention" },
   { id: "none", label: "None of these", subtitle: "I feel mostly comfortable" },
 ];
+
+export const MOOD_OPTIONS = ["Happy", "Calm", "Mood swings", "Sad", "Irritable"];
+
+export const CRAVING_OPTIONS = ["Sweet", "Salty", "Spicy", "Chocolate", "None"];
+
+export const MOOD_TIPS = {
+  happy: {
+    title: "Feeling happy today",
+    text: "Love that! Enjoy the boost — stay hydrated and keep up balanced meals to ride the steady energy.",
+  },
+  calm: {
+    title: "Calm & balanced",
+    text: "Great headspace. A gentle walk or light stretch can keep your body feeling relaxed all day.",
+  },
+  "mood swings": {
+    title: "Mood swings are very normal",
+    text: "Hormone shifts around your cycle can swing feelings fast. Try slow breathing (4s in, 6s out), regular snacks to steady blood sugar, and go easy on yourself today.",
+  },
+  sad: {
+    title: "Be gentle with yourself today",
+    text: "Hormonal dips can make everything feel heavier. Try warm tea, sunlight for 10 minutes, cozy rest, or talking with someone you trust.",
+  },
+  irritable: {
+    title: "Feeling irritable?",
+    text: "Step away for a quiet 5-minute pause, sip cool water, and cut back on extra caffeine. A short stretch helps release built-up tension.",
+  },
+};
+
+export const CRAVING_TIPS = {
+  sweet: "For a sweet craving, try fruit with curd/yoghurt or a few dates with nuts.",
+  salty: "For a salty craving, try roasted chickpeas (chana) or a small handful of lightly salted nuts.",
+  spicy: "For a spicy craving, try warm pepper-ginger soup or lightly spiced roasted makhana. Avoid heavy oily chilli food if you have cramps or loose motion.",
+  chocolate: "For chocolate, a square of dark chocolate (70%+) with almonds helps satisfy it and adds magnesium.",
+};
+
+export const LOOSE_MOTION_TIPS = {
+  no: null,
+  mild: {
+    title: "Mild loose motion — focus on hydration",
+    text: "Sip ORS, tender coconut water, or plain water often. Eat light, soothing foods like banana, curd rice, khichdi, or toast, and skip spicy, oily, or very milky/caffeinated items today.",
+  },
+  yes: {
+    title: "Loose motion care — rehydrate & rest",
+    text: "Drink small, frequent sips of ORS or electrolyte water to replace lost fluids (+0.5 L extra today). Stick to bland foods (banana, steamed rice, curd, clear dal water). Avoid spicy, fried, or raw street foods. See a doctor if it comes with fever, dizziness, severe pain, or lasts more than 2 days.",
+  },
+};
+
+// Shared follow-up wellness tips shown right inside Check-in AND Wellness
+export const SYMPTOM_FOLLOWUPS = {
+  cravings: {
+    label: "Cravings",
+    food: "Pair cravings with protein or fiber — dates + almonds, dark chocolate + nuts, or fruit with curd for steady energy.",
+    tip: "Eat small meals every 3–4 hours so blood sugar dips don't trigger sudden urges.",
+  },
+  headache: {
+    label: "Headache",
+    food: "Drink an extra glass of water right away and choose magnesium-rich foods like bananas, spinach, or a handful of almonds.",
+    tip: "Rest your eyes from bright screens for 10 minutes and place a cool cloth on your forehead.",
+  },
+  fatigue: {
+    label: "Fatigue",
+    food: "Pick iron-rich foods (dal, spinach, dates, eggs) paired with vitamin C like lemon water or amla to boost energy.",
+    tip: "Aim for 7–9 hours of sleep, take a short 20-min rest, and try a slow 10-minute walk for gentle circulation.",
+  },
+  cramps: {
+    label: "Abdominal cramps",
+    food: "Sip warm ginger or chamomile tea and add omega-3 / magnesium foods (flaxseeds, walnuts, banana, leafy greens).",
+    tip: "Use a low-heat pad over a thin cloth for 15–20 minutes and try Child's pose or Cat-cow stretches.",
+  },
+  bloating: {
+    label: "Bloating",
+    food: "Sip warm jeera or fennel (saunf) water, eat hydrating cucumber/watermelon, and ease off very salty packaged snacks.",
+    tip: "Steady water intake actually flushes excess water retention — a gentle supine twist also eases trapped gas.",
+  },
+  none: {
+    label: "Feeling good",
+    food: "Keep up balanced meals with fruits, whole grains, and steady water today.",
+    tip: "Great day for normal gentle movement and keeping your daily hydration habit going.",
+  },
+};
 
 export const FOOD_GUIDES = [
   {
@@ -117,12 +199,12 @@ export const FOOD_GUIDES = [
     id: "limit",
     title: "Foods to go easy on",
     tag: "Reduce discomfort",
-    summary: "Cutting back slightly during period days can lessen cramps and bloating.",
+    summary: "Cutting back slightly during period days can lessen cramps, loose motion, and bloating.",
     items: [
       "Very salty snacks and packaged foods (cause bloating)",
-      "Excess caffeine and energy drinks (can worsen cramps)",
+      "Excess spicy, greasy, or deep-fried meals (can worsen cramps or loose motion)",
+      "Excess caffeine and energy drinks (can worsen cramps & mood swings)",
       "Refined sugary drinks (energy crashes & mood swings)",
-      "Very greasy or deep-fried meals",
     ],
   },
 ];
