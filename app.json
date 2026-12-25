@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Hercycle",
+    "slug": "hercycle",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FEF7EF"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.hercycle"
+    },
+    "android": {
+      "package": "com.example.hercycle",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FEF7EF"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#D96C8A"
+        }
+      ],
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}
