@@ -20,6 +20,7 @@
     "expo-keep-awake": "~14.1.4",
     "expo-notifications": "~0.31.1",
     "expo-status-bar": "~2.2.3",
+    "expo-updates": "~0.28.18",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-native": "0.79.6",
