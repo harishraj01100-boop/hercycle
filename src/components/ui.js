@@ -20,7 +20,7 @@ export function Chip({ label, active, onPress, accessibilityLabel }) {
   );
 }
 
-export function Button({ label, onPress, variant = "solid", disabled = false }) {
+export function Button({ label, onPress, variant = "solid", disabled = false, style }) {
   const outline = variant === "outline";
   return (
     <Pressable
@@ -32,6 +32,7 @@ export function Button({ label, onPress, variant = "solid", disabled = false }) 
         styles.button,
         outline && styles.buttonOutline,
         disabled && styles.buttonDisabled,
+        style,
       ]}
     >
       <Text style={[styles.buttonText, outline && { color: colors.primary }]}>{label}</Text>

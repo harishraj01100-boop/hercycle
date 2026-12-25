@@ -5,10 +5,12 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
-import { AppProvider } from "./src/context/AppContext";
-import CalendarScreen from "./src/screens/CalendarScreen";
+import { AppProvider, useApp } from "./src/context/AppContext";
+import OnboardingScreen from "./src/screens/OnboardingScreen";
+import HomeScreen from "./src/screens/HomeScreen";
 import CheckInScreen from "./src/screens/CheckInScreen";
 import ReliefScreen from "./src/screens/ReliefScreen";
+import WellnessScreen from "./src/screens/WellnessScreen";
 import CareScreen from "./src/screens/CareScreen";
 import { colors } from "./src/theme";
 
@@ -42,44 +44,62 @@ function BrandHeader() {
   );
 }
 
+function RootNavigator() {
+  const { data } = useApp();
+
+  if (!data.profile.onboarded) {
+    return <OnboardingScreen />;
+  }
+
+  return (
+    <NavigationContainer theme={theme}>
+      <Tab.Navigator
+        screenOptions={{
+          headerTitle: () => <BrandHeader />,
+          headerStyle: { backgroundColor: colors.cream },
+          headerShadowVisible: false,
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.mutedPlum,
+          tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.blush },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        }}
+      >
+        <Tab.Screen
+          name="Home"
+          component={HomeScreen}
+          options={{ tabBarIcon: icon("home-outline") }}
+        />
+        <Tab.Screen
+          name="Check-in"
+          component={CheckInScreen}
+          options={{ tabBarIcon: icon("heart-outline") }}
+        />
+        <Tab.Screen
+          name="Relief"
+          component={ReliefScreen}
+          options={{ tabBarIcon: icon("fitness-outline") }}
+        />
+        <Tab.Screen
+          name="Wellness"
+          component={WellnessScreen}
+          options={{ tabBarIcon: icon("nutrition-outline") }}
+        />
+        <Tab.Screen
+          name="Care"
+          component={CareScreen}
+          options={{ tabBarIcon: icon("scale-outline") }}
+        />
+      </Tab.Navigator>
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" backgroundColor={colors.cream} />
       <AppProvider>
-        <NavigationContainer theme={theme}>
-          <Tab.Navigator
-            screenOptions={{
-              headerTitle: () => <BrandHeader />,
-              headerStyle: { backgroundColor: colors.cream },
-              headerShadowVisible: false,
-              tabBarActiveTintColor: colors.primary,
-              tabBarInactiveTintColor: colors.mutedPlum,
-              tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.blush },
-            }}
-          >
-            <Tab.Screen
-              name="Calendar"
-              component={CalendarScreen}
-              options={{ tabBarIcon: icon("calendar-outline") }}
-            />
-            <Tab.Screen
-              name="Check-in"
-              component={CheckInScreen}
-              options={{ tabBarIcon: icon("heart-outline") }}
-            />
-            <Tab.Screen
-              name="Relief"
-              component={ReliefScreen}
-              options={{ tabBarIcon: icon("fitness-outline") }}
-            />
-            <Tab.Screen
-              name="Care"
-              component={CareScreen}
-              options={{ tabBarIcon: icon("thermometer-outline") }}
-            />
-          </Tab.Navigator>
-        </NavigationContainer>
+        <RootNavigator />
       </AppProvider>
     </SafeAreaProvider>
   );

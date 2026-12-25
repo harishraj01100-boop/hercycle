@@ -56,10 +56,17 @@ const atHour = (day, hour) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, 0, 0);
 
 // Replaces all cycle and daily reminders with fresh ones.
-export async function scheduleCycleReminders({ nextPeriod, nextOvulation, cycleOn, dailyOn }) {
+export async function scheduleCycleReminders({
+  nextPeriod,
+  nextOvulation,
+  cycleOn,
+  dailyOn,
+  mode = "self",
+}) {
   if (isWeb) return;
   await cancelReminders();
   const now = new Date();
+  const isPartner = mode === "partner";
 
   const once = (tag, date, title, body) => {
     if (date <= now) return undefined;
@@ -81,8 +88,10 @@ export async function scheduleCycleReminders({ nextPeriod, nextOvulation, cycleO
         once(
           TAG_CYCLE,
           atHour(addDays(nextPeriod, -2), 9),
-          "Period may start soon",
-          "Your period may start in about 2 days. Keep a heat pad and snacks handy."
+          isPartner ? "Partner's period in 2 days" : "Period alarm: 2 days left",
+          isPartner
+            ? "Your partner's period may start in about 2 days. Check in with care, tea, or comfort snacks."
+            : "Your period may start in about 2 days. Keep a heat pad, water bottle, and snacks handy."
         )
       );
     }
@@ -91,8 +100,8 @@ export async function scheduleCycleReminders({ nextPeriod, nextOvulation, cycleO
         once(
           TAG_CYCLE,
           atHour(nextOvulation, 9),
-          "Estimated ovulation today",
-          "This is your estimated ovulation day. Predictions are estimates, not contraception."
+          isPartner ? "Partner's estimated ovulation" : "Estimated ovulation today",
+          "Predictions are estimates, not contraception."
         )
       );
     }
@@ -103,7 +112,9 @@ export async function scheduleCycleReminders({ nextPeriod, nextOvulation, cycleO
       Notifications.scheduleNotificationAsync({
         content: {
           title: "Daily check-in",
-          body: "How are you feeling today? Log your mood, cravings and stress.",
+          body: isPartner
+            ? "Check in on how your partner is feeling today."
+            : "How are you feeling today? Log your mood, water, and symptoms.",
           data: { tag: TAG_DAILY },
         },
         trigger: {
